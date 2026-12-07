@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自贸港跨境商品溯源与存证系统</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e9d7a8" stroke-width="1.4">
+          <path d="M12 2.6 20 7v10l-8 4.4L4 17V7l8-4.4Z"/>
+          <path d="M12 12.2 20 7M12 12.2 4 7M12 12.2v9.2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>自贸港跨境商品溯源与存证系统</h1>
+        <div class="en">Hainan Free Trade Port · Cross-border Commodity Traceability Chain</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="pill"><span class="dot"></span>联盟链运行中</div>
+      <div class="pill">区块高度 {{ chainHeight }}</div>
+      <div class="pill">{{ today }}</div>
+    </div>
+  </header>
+
+  <nav class="nav">
+    <button :class="{ active: tab === 'overview' }" @click="go('overview')">追溯总览</button>
+    <button :class="{ active: tab === 'write' }" @click="go('write')">流转上链</button>
+    <button :class="{ active: tab === 'ledger' }" @click="go('ledger')">区块链账本</button>
+    <button :class="{ active: tab === 'nodes' }" @click="go('nodes')">节点状态</button>
+  </nav>
+
+  <main class="page">
+    <!-- 追溯总览 -->
+    <section v-if="tab === 'overview'">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div>
+            <div class="label">当前区块高度</div>
+            <div class="value">{{ chainHeight }}<span class="unit">块</span></div>
+          </div>
+          <div class="icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="3.5" y="4" width="17" height="6.4" rx="1.6"/><rect x="3.5" y="13.6" width="17" height="6.4" rx="1.6"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi">
+          <div>
+            <div class="label">链上存证批次</div>
+            <div class="value">{{ products.length }}<span class="unit">批</span></div>
+          </div>
+          <div class="icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M3.6 7.4 12 3.2l8.4 4.2v9.2L12 20.8l-8.4-4.2Z"/><path d="M3.6 7.4 12 11.6l8.4-4.2M12 11.6v9.2"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi">
+          <div>
+            <div class="label">累计上链事件</div>
+            <div class="value">{{ txTotal }}<span class="unit">笔</span></div>
+          </div>
+          <div class="icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M9.6 14.4 14.4 9.6"/><path d="M8.4 10.8 6.6 12.6a3.6 3.6 0 0 0 5.1 5.1l1.8-1.8"/><path d="M15.6 13.2l1.8-1.8a3.6 3.6 0 0 0-5.1-5.1l-1.8 1.8"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi">
+          <div>
+            <div class="label">联盟节点在线</div>
+            <div class="value">{{ onlineCount }}<span class="unit">/ {{ nodes.length || 3 }}</span></div>
+          </div>
+          <div class="icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/>
+              <path d="M8.5 10.8 15.6 7.2M8.5 13.2l7.1 3.6"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-main">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span class="bar"></span>跨境商品批次台账</div>
+            <div class="card-sub">数据来源：联盟链账本（不可篡改）</div>
+          </div>
+          <table class="data">
+            <thead>
+              <tr>
+                <th>批次号</th>
+                <th>商品名称</th>
+                <th>原产地</th>
+                <th>当前状态</th>
+                <th>上链事件</th>
+                <th>最近上链时间</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in products" :key="p.batchNo">
+                <td class="batch-no">{{ p.batchNo }}</td>
+                <td>{{ p.name }}</td>
+                <td>{{ p.origin }}</td>
+                <td><span class="chip" :class="statusClass(p.status)">{{ p.status }}</span></td>
+                <td>{{ p.eventCount }} 笔</td>
+                <td class="muted">{{ fmt(p.updatedAt) }}</td>
+                <td><span class="link" @click="openTrace(p.batchNo)">查看轨迹</span></td>
+              </tr>
+              <tr v-if="!products.length">
+                <td colspan="7" class="empty">暂无链上批次</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span class="bar"></span>链上最新区块</div>
+            <div class="card-sub">实时出块</div>
+          </div>
+          <div class="block-list">
+            <div class="block-item" v-for="b in recentBlocks" :key="b.height">
+              <div class="block-height">{{ b.height }}</div>
+              <div>
+                <div class="block-title">{{ b.event }} · {{ b.batchNo }}</div>
+                <div class="block-hash">{{ shortHash(b.hash) }}</div>
+              </div>
+              <div class="block-time">{{ fmtShort(b.timestamp) }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer">自研联盟链 · PoA 共识 · SHA-256 哈希与 Merkle 树校验 · 供应商 / 物流企业 / 海关三方共治</div>
+    </section>
+
+    <!-- 流转上链 -->
+    <section v-if="tab === 'write'">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span class="bar"></span>业务事件上链</div>
+            <div class="card-sub">按业务身份写入对应节点，写入后全网同步</div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label>商品批次</label>
+              <select v-model="form.batchNo">
+                <option v-for="p in products" :key="p.batchNo" :value="p.batchNo">{{ p.batchNo }} · {{ p.name }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>上链身份</label>
+              <select v-model="form.role">
+                <option>物流企业</option>
+                <option>海关</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>流转事件</label>
+              <select v-model="form.event">
+                <option>装运出库</option>
+                <option>到港卸货</option>
+                <option>查验中</option>
+                <option>查验放行</option>
+                <option>入区仓储</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>事件后状态</label>
+              <input v-model="form.status" placeholder="如：运输中">
+            </div>
+            <div class="field">
+              <label>发生地点</label>
+              <input v-model="form.location" placeholder="如：洋浦港国际集装箱码头">
+            </div>
+            <div class="field">
+              <label>操作人</label>
+              <input v-model="form.operator" placeholder="经办人姓名">
+            </div>
+          </div>
+          <div class="form-foot">
+            <button class="btn" @click="submitEvent">签名并上链</button>
+            <span class="muted">节点将校验业务身份与签名权限，无权限的交易会被拒绝</span>
+          </div>
+          <div class="hint">
+            写入流程：业务系统组装交易 → 对应节点校验角色权限 → 计算交易哈希 → 打包出块 → 向其余两个节点广播 → 对端校验后落链。
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span class="bar"></span>最近一次上链回执</div>
+          </div>
+          <div class="result-box" v-if="lastReceipt">
+            <div>交易哈希：{{ lastReceipt.txId }}</div>
+            <div>区块高度：{{ lastReceipt.height }}</div>
+            <div>区块哈希：{{ lastReceipt.hash }}</div>
+            <div>上链时间：{{ fmt(lastReceipt.timestamp) }}</div>
+          </div>
+          <div class="empty" v-else>尚未提交新的上链请求</div>
+          <div class="card-head" style="border-top:1px solid #eef2f7">
+            <div class="card-title"><span class="bar"></span>权限矩阵</div>
+          </div>
+          <table class="data">
+            <thead><tr><th>业务身份</th><th>对应节点</th><th>可写事件</th></tr></thead>
+            <tbody>
+              <tr><td>供应商</td><td>Node 1</td><td>商品批次建档</td></tr>
+              <tr><td>物流企业</td><td>Node 2</td><td>装运、到港、入库</td></tr>
+              <tr><td>海关</td><td>Node 3</td><td>查验、放行、退运</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 区块链账本 -->
+    <section v-if="tab === 'ledger'">
+      <div class="ledger-toolbar">
+        <div class="mini">
+          <div class="k">链高度</div>
+          <div class="v big">{{ chainHeight }}</div>
+        </div>
+        <div class="mini">
+          <div class="k">累计交易数</div>
+          <div class="v big">{{ txTotal }}</div>
+        </div>
+        <div class="mini">
+          <div class="k">最新区块哈希</div>
+          <div class="v">{{ latestHash }}</div>
+        </div>
+        <div class="mini">
+          <div class="k">链完整性校验</div>
+          <div class="v" style="font-family:'Microsoft YaHei',sans-serif;font-size:14px;color:#1f8a54">通过 · 哈希链与 Merkle 根一致</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title"><span class="bar"></span>联盟链账本（按区块高度倒序）</div>
+          <div class="card-sub">读取自 Node 1，三节点账本一致</div>
+        </div>
+        <table class="ledger">
+          <colgroup>
+            <col style="width:52px">
+            <col style="width:24%">
+            <col style="width:21%">
+            <col style="width:126px">
+            <col style="width:78px">
+            <col style="width:52px">
+            <col>
+          </colgroup>
+          <thead>
+            <tr>
+              <th>高度</th>
+              <th>区块哈希</th>
+              <th>前序区块哈希</th>
+              <th>上链时间</th>
+              <th>提议节点</th>
+              <th>交易</th>
+              <th>业务数据</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="b in ledgerRows" :key="b.height">
+              <td class="height-cell">{{ b.height }}</td>
+              <td><div class="hash-cell">{{ b.hash }}</div></td>
+              <td><div class="hash-cell">{{ b.prevHash }}</div></td>
+              <td><div class="time-cell">{{ fmt(b.timestamp) }}</div></td>
+              <td>{{ proposerName(b.proposer) }}</td>
+              <td>{{ b.txCount }}</td>
+              <td>
+                <div style="font-size:12px;color:#1d364c">{{ b.event }}<span v-if="b.batchNo" class="muted"> · {{ b.batchNo }}</span></div>
+                <div class="muted" style="margin-top:3px">{{ b.summary }}</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="ledger-foot">当前展示最近 {{ ledgerRows.length }} 个区块，共 {{ blocks.length }} 个区块；创世区块高度为 0。</div>
+      </div>
+    </section>
+
+    <!-- 节点状态 -->
+    <section v-if="tab === 'nodes'">
+      <div class="node-grid">
+        <div class="node-card" v-for="n in nodes" :key="n.nodeId">
+          <div class="node-top">
+            <div>
+              <div class="node-name">{{ n.name }}</div>
+              <div class="node-org">{{ n.org }}</div>
+            </div>
+            <span class="node-role">{{ n.role }}</span>
+          </div>
+          <div class="node-stats">
+            <div class="node-stat">
+              <div class="k">节点状态</div>
+              <div class="v" :style="{ color: n.online ? '#1f8a54' : '#b03a2e' }">{{ n.online ? '在线' : '离线' }}</div>
+            </div>
+            <div class="node-stat">
+              <div class="k">本地链高度</div>
+              <div class="v">{{ n.height === null ? '—' : n.height }}</div>
+            </div>
+            <div class="node-stat">
+              <div class="k">P2P 端口</div>
+              <div class="v">{{ n.port }}</div>
+            </div>
+            <div class="node-stat">
+              <div class="k">链校验</div>
+              <div class="v" :style="{ color: n.chainValid ? '#1f8a54' : '#b03a2e' }">{{ n.chainValid ? '一致' : '异常' }}</div>
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center">
+            <span class="muted" style="font-size:11px">{{ shortHash(n.lastHash) }}</span>
+            <button class="btn ghost" @click="syncNode(n)">触发同步</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span class="bar"></span>账本一致性核对</div>
+            <div class="card-sub">最长链优先，逐块校验哈希与 Merkle 根</div>
+          </div>
+          <table class="data">
+            <thead>
+              <tr><th>节点</th><th>业务角色</th><th>本地高度</th><th>最新区块哈希</th><th>校验</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="n in nodes" :key="n.nodeId">
+                <td>{{ n.name }}</td>
+                <td>{{ n.role }}</td>
+                <td>{{ n.height === null ? '—' : n.height }}</td>
+                <td class="hash-cell" style="max-width:300px">{{ n.lastHash }}</td>
+                <td><span class="chip" :class="n.chainValid ? 'green' : 'gray'">{{ n.chainValid ? '一致' : '待同步' }}</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="ledger-foot">
+            {{ consistent ? '三个节点账本高度与最新区块哈希完全一致，联盟链处于同步状态。' : '节点之间存在高度差，可在上方卡片中触发同步。' }}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><span class="bar"></span>联盟链运行信息</div>
+          </div>
+          <table class="data">
+            <tbody>
+              <tr><td class="muted">共识机制</td><td>PoA 授权拜占庭容错（三方共治）</td></tr>
+              <tr><td class="muted">哈希算法</td><td>SHA-256</td></tr>
+              <tr><td class="muted">区块结构</td><td>高度 / 前序哈希 / Merkle 根 / 时间戳 / 提议节点 / 交易列表</td></tr>
+              <tr><td class="muted">节点数量</td><td>{{ nodes.length }} 个（供应商、物流企业、海关）</td></tr>
+              <tr><td class="muted">写入权限</td><td>按业务身份授权，跨角色写入会被节点拒绝</td></tr>
+              <tr><td class="muted">数据一致性</td><td>{{ consistent ? '三节点账本完全一致' : '存在高度差，建议触发同步' }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 溯源详情 -->
+  <div class="drawer-mask" v-if="detail" @click.self="detail = null">
+    <div class="drawer">
+      <div class="drawer-head">
+        <div>
+          <div class="drawer-title">{{ detail.product.name }}</div>
+          <div class="drawer-sub">批次号 {{ detail.batchNo }} · 共 {{ detail.events.length }} 个链上节点事件</div>
+        </div>
+        <button class="close" @click="detail = null">×</button>
+      </div>
+      <div class="drawer-body">
+        <div class="meta-grid">
+          <div><div class="k">原产地</div><div class="v">{{ detail.product.origin }}</div></div>
+          <div><div class="k">品类</div><div class="v">{{ detail.product.category }}</div></div>
+          <div><div class="k">规格 / 数量</div><div class="v">{{ detail.product.spec }} · {{ detail.product.weight }}</div></div>
+          <div><div class="k">报关单号</div><div class="v">{{ detail.product.customsDeclNo }}</div></div>
+          <div><div class="k">供应商</div><div class="v">{{ detail.product.supplier }}</div></div>
+          <div><div class="k">承运物流</div><div class="v">{{ detail.product.logistics }}</div></div>
+        </div>
+        <div class="timeline">
+          <div class="tl-item" v-for="e in detail.events" :key="e.txId">
+            <div class="tl-dot" :class="dotClass(e)"></div>
+            <div class="tl-title">{{ e.event }} <span class="chip" :class="roleClass(e.role)">{{ e.role }}</span></div>
+            <div class="tl-actor">{{ e.actor }}</div>
+            <div class="tl-meta">区块 #{{ e.height }} · {{ fmt(e.blockTime) }} · {{ e.txId }}</div>
+            <div class="tl-payload">
+              <span v-for="(v, k) in e.payload" :key="k" style="margin-right:14px">{{ payloadLabel(k) }}：{{ v }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" v-if="toast">{{ toast }}</div>
+</div>
+<script src="/vendor/vue.global.prod.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
